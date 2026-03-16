@@ -1,0 +1,21 @@
+# Virtual environment
+venv/
+__pycache__/
+*.pyc
+
+# Large files
+*.dylib
+*.so
+*.bin
+
+# Model files
+*.h5
+*.onnx
+*.pb
+
+# Datasets (optional)
+datasets/
+trained_models/
+
+# OS files
+.DS_Store

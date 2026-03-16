@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FACEAI — Neural Analysis</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#020408;
+  --panel:#06090f;
+  --panel2:#080d16;
+  --border:rgba(0,255,200,0.1);
+  --border2:rgba(0,255,200,0.2);
+  --cyan:#00ffc8;
+  --cyan-dim:rgba(0,255,200,0.06);
+  --cyan-glow:rgba(0,255,200,0.3);
+  --text:#c8e6e0;
+  --muted:#3a5a52;
+  --dim:#0f1a16;
+
+  --angry:#ff2d2d;
+  --happy:#00ff88;
+  --sad:#2d8fff;
+  --surprise:#ffaa00;
+  --fear:#cc00ff;
+  --disgust:#88ff00;
+  --neutral:#607d8b;
+  --contempt:#ff6600;
+}
+
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Exo 2',sans-serif;overflow:hidden}
+
+/* Background grid */
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(0,255,200,0.02) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,255,200,0.02) 1px,transparent 1px);
+  background-size:32px 32px;
+  pointer-events:none;z-index:0;
+}
+
+/* Scanlines */
+body::after{
+  content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.05) 3px,rgba(0,0,0,0.05) 4px);
+  pointer-events:none;z-index:9999;
+}
+
+.app{
+  position:relative;z-index:1;
+  height:100vh;
+  display:grid;
+  grid-template-rows:auto 1fr;
+  padding:14px 16px;
+  gap:12px;
+}
+
+/* ── HEADER ── */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 4px;
+}
+
+.logo{display:flex;align-items:center;gap:12px}
+
+.logo-icon{
+  width:38px;height:38px;border:1px solid var(--cyan);
+  border-radius:6px;display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+  box-shadow:0 0 16px rgba(0,255,200,0.15),inset 0 0 12px rgba(0,255,200,0.05);
+}
+.logo-icon::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,transparent 40%,rgba(0,255,200,0.08));
+}
+.logo-icon svg{width:18px;height:18px;stroke:var(--cyan);fill:none;stroke-width:1.5}
+
+.logo-name{
+  font-family:'Orbitron',monospace;font-size:1.3rem;font-weight:900;
+  letter-spacing:0.15em;color:#fff;
+  text-shadow:0 0 20px rgba(0,255,200,0.4);
+}
+.logo-tag{
+  font-family:'Share Tech Mono',monospace;font-size:0.55rem;
+  color:var(--cyan);letter-spacing:0.2em;margin-top:2px;
+  opacity:0.7;
+}
+
+.header-stats{display:flex;align-items:center;gap:16px}
+
+.hstat{
+  display:flex;flex-direction:column;align-items:flex-end;gap:1px;
+  border-right:1px solid var(--border);padding-right:16px;
+}
+.hstat:last-child{border-right:none;padding-right:0}
+.hstat-val{font-family:'Orbitron',monospace;font-size:0.9rem;font-weight:700;color:#fff}
+.hstat-label{font-family:'Share Tech Mono',monospace;font-size:0.5rem;color:var(--muted);letter-spacing:0.12em;text-transform:uppercase}
+
+.snap-btn{
+  display:flex;align-items:center;gap:6px;
+  padding:5px 14px;border:1px solid rgba(0,255,200,0.35);
+  border-radius:4px;background:rgba(0,255,200,0.07);
+  color:var(--cyan);font-family:'Orbitron',monospace;font-size:0.55rem;
+  letter-spacing:0.15em;cursor:pointer;transition:all 0.2s;
+}
+.snap-btn:hover{background:rgba(0,255,200,0.15);box-shadow:0 0 12px rgba(0,255,200,0.2)}
+.snap-btn.flash{background:rgba(0,255,200,0.35);box-shadow:0 0 20px rgba(0,255,200,0.4)}
+.snap-btn svg{stroke:var(--cyan)}
+  display:flex;align-items:center;gap:6px;
+  padding:5px 12px;border:1px solid rgba(255,45,45,0.4);
+  border-radius:4px;background:rgba(255,45,45,0.06);
+}
+.live-dot{width:5px;height:5px;border-radius:50%;background:#ff2d2d;box-shadow:0 0 6px #ff2d2d;animation:blink 1s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+.live-text{font-family:'Orbitron',monospace;font-size:0.55rem;color:#ff2d2d;letter-spacing:0.18em}
+
+/* ── MAIN ── */
+.main{
+  display:grid;
+  grid-template-columns:1fr 300px;
+  gap:12px;
+  min-height:0;
+}
+
+/* ── VIDEO SIDE ── */
+.video-col{display:flex;flex-direction:column;gap:10px;min-height:0}
+
+.video-wrap{
+  flex:1;position:relative;border-radius:8px;overflow:hidden;
+  border:1px solid var(--border);background:#000;min-height:0;
+}
+.video-wrap img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* HUD overlays */
+.hud{position:absolute;inset:0;pointer-events:none}
+
+.corner{position:absolute;width:18px;height:18px;border-color:var(--cyan);border-style:solid;opacity:0.5}
+.c-tl{top:10px;left:10px;border-width:1.5px 0 0 1.5px}
+.c-tr{top:10px;right:10px;border-width:1.5px 1.5px 0 0}
+.c-bl{bottom:10px;left:10px;border-width:0 0 1.5px 1.5px}
+.c-br{bottom:10px;right:10px;border-width:0 1.5px 1.5px 0}
+
+.hud-tl{
+  position:absolute;top:12px;left:34px;
+  font-family:'Share Tech Mono',monospace;font-size:0.55rem;
+  color:rgba(0,255,200,0.4);letter-spacing:0.12em;
+}
+.hud-tr{
+  position:absolute;top:12px;right:34px;
+  font-family:'Share Tech Mono',monospace;font-size:0.55rem;
+  color:rgba(0,255,200,0.4);letter-spacing:0.12em;text-align:right;
+}
+.hud-bl{
+  position:absolute;bottom:12px;left:34px;
+  font-family:'Share Tech Mono',monospace;font-size:0.55rem;
+  color:rgba(0,255,200,0.4);letter-spacing:0.12em;
+}
+.hud-br{
+  position:absolute;bottom:12px;right:34px;
+  font-family:'Share Tech Mono',monospace;font-size:0.55rem;
+  color:rgba(0,255,200,0.4);letter-spacing:0.12em;text-align:right;
+}
+
+/* Face status */
+.face-status{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-family:'Orbitron',monospace;font-size:0.65rem;color:rgba(0,255,200,0.3);
+  letter-spacing:0.2em;display:none;
+}
+
+/* Bottom stat strip */
+.stat-strip{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:8px;
+  flex-shrink:0;
+}
+
+.strip-card{
+  background:var(--panel);border:1px solid var(--border);border-radius:6px;
+  padding:8px 12px;display:flex;flex-direction:column;gap:2px;
+  transition:border-color 0.3s;
+}
+.strip-card:hover{border-color:var(--border2)}
+.strip-label{font-family:'Share Tech Mono',monospace;font-size:0.5rem;color:var(--muted);letter-spacing:0.12em;text-transform:uppercase}
+.strip-val{font-family:'Orbitron',monospace;font-size:1.1rem;font-weight:700;color:#fff;transition:color 0.4s;line-height:1.1}
+.strip-sub{font-family:'Share Tech Mono',monospace;font-size:0.5rem;color:var(--muted)}
+
+/* ── RIGHT PANEL ── */
+.right-col{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto}
+
+.pcard{
+  background:var(--panel);border:1px solid var(--border);border-radius:8px;
+  overflow:hidden;flex-shrink:0;
+}
+
+.pcard-head{
+  padding:8px 12px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  background:rgba(0,255,200,0.02);
+}
+.pcard-title{font-family:'Share Tech Mono',monospace;font-size:0.55rem;color:var(--muted);letter-spacing:0.15em;text-transform:uppercase}
+.pcard-chip{
+  font-family:'Share Tech Mono',monospace;font-size:0.5rem;
+  padding:2px 7px;border-radius:3px;
+  background:rgba(0,255,200,0.08);color:var(--cyan);
+  border:1px solid rgba(0,255,200,0.15);
+}
+
+.pcard-body{padding:12px}
+
+/* Emotion hero */
+.emo-hero{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:14px}
+.emo-word{
+  font-family:'Orbitron',monospace;font-size:1.9rem;font-weight:900;
+  letter-spacing:0.06em;line-height:1;text-transform:uppercase;
+  transition:color 0.4s,text-shadow 0.4s;
+}
+.emo-conf{font-family:'Share Tech Mono',monospace;font-size:0.75rem;color:var(--muted);margin-bottom:3px}
+
+/* Emotion bars */
+.emo-bars{display:flex;flex-direction:column;gap:6px}
+.ebar{display:grid;grid-template-columns:58px 1fr 32px;align-items:center;gap:6px}
+.ebar-lbl{font-family:'Share Tech Mono',monospace;font-size:0.58rem;color:var(--muted);text-transform:capitalize}
+.ebar-track{height:3px;background:var(--dim);border-radius:3px;overflow:hidden}
+.ebar-fill{height:100%;border-radius:3px;transition:width 0.7s cubic-bezier(0.4,0,0.2,1)}
+.ebar-val{font-family:'Share Tech Mono',monospace;font-size:0.52rem;color:var(--muted);text-align:right}
+
+/* Gender */
+.gender-row{display:flex;align-items:center;gap:12px}
+.gender-avi{
+  width:52px;height:52px;border-radius:8px;
+  background:var(--panel2);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  font-size:1.5rem;flex-shrink:0;transition:border-color 0.4s;
+}
+.gender-info{flex:1}
+.gender-word{font-family:'Orbitron',monospace;font-size:1.4rem;font-weight:700;color:#fff;letter-spacing:0.08em;line-height:1}
+.gender-bar-row{display:flex;align-items:center;gap:6px;margin-top:5px}
+.gender-pct{font-family:'Share Tech Mono',monospace;font-size:0.55rem;color:var(--muted)}
+.gbar-track{flex:1;height:2px;background:var(--dim);border-radius:2px;overflow:hidden}
+.gbar-fill{height:100%;background:var(--cyan);border-radius:2px;transition:width 0.5s ease;box-shadow:0 0 4px var(--cyan)}
+
+/* History */
+.history-wrap{display:flex;flex-wrap:wrap;gap:4px;min-height:50px;align-content:flex-start}
+.hchip{
+  font-family:'Share Tech Mono',monospace;font-size:0.55rem;
+  padding:3px 8px;border-radius:4px;text-transform:capitalize;
+  border:1px solid transparent;transition:all 0.3s;
+}
+.hchip.latest{transform:scale(1.1);filter:brightness(1.4)}
+
+/* Emotion color vars */
+.c-angry{color:var(--angry);text-shadow:0 0 15px rgba(255,45,45,0.5)}
+.c-happy{color:var(--happy);text-shadow:0 0 15px rgba(0,255,136,0.5)}
+.c-sad{color:var(--sad);text-shadow:0 0 15px rgba(45,143,255,0.5)}
+.c-surprise{color:var(--surprise);text-shadow:0 0 15px rgba(255,170,0,0.5)}
+.c-fear{color:var(--fear);text-shadow:0 0 15px rgba(204,0,255,0.5)}
+.c-disgust{color:var(--disgust);text-shadow:0 0 15px rgba(136,255,0,0.5)}
+.c-neutral{color:var(--neutral)}
+.c-contempt{color:var(--contempt)}
+
+.bg-angry{background:rgba(255,45,45,0.1);border-color:rgba(255,45,45,0.25);color:var(--angry)}
+.bg-happy{background:rgba(0,255,136,0.1);border-color:rgba(0,255,136,0.25);color:var(--happy)}
+.bg-sad{background:rgba(45,143,255,0.1);border-color:rgba(45,143,255,0.25);color:var(--sad)}
+.bg-surprise{background:rgba(255,170,0,0.1);border-color:rgba(255,170,0,0.25);color:var(--surprise)}
+.bg-fear{background:rgba(204,0,255,0.1);border-color:rgba(204,0,255,0.25);color:var(--fear)}
+.bg-disgust{background:rgba(136,255,0,0.1);border-color:rgba(136,255,0,0.25);color:var(--disgust)}
+.bg-neutral{background:rgba(96,125,139,0.1);border-color:rgba(96,125,139,0.2);color:var(--neutral)}
+.bg-contempt{background:rgba(255,102,0,0.1);border-color:rgba(255,102,0,0.25);color:var(--contempt)}
+
+.fill-angry{background:var(--angry);box-shadow:0 0 4px rgba(255,45,45,0.5)}
+.fill-happy{background:var(--happy);box-shadow:0 0 4px rgba(0,255,136,0.5)}
+.fill-sad{background:var(--sad);box-shadow:0 0 4px rgba(45,143,255,0.5)}
+.fill-surprise{background:var(--surprise);box-shadow:0 0 4px rgba(255,170,0,0.5)}
+.fill-fear{background:var(--fear);box-shadow:0 0 4px rgba(204,0,255,0.5)}
+.fill-disgust{background:var(--disgust);box-shadow:0 0 4px rgba(136,255,0,0.5)}
+.fill-neutral{background:var(--neutral)}
+.fill-contempt{background:var(--contempt)}
+
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.pcard{animation:fadeIn 0.4s ease forwards}
+.pcard:nth-child(2){animation-delay:0.08s}
+.pcard:nth-child(3){animation-delay:0.16s}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/><path d="M2 12h2M20 12h2M12 2v2M12 20v2"/></svg>
+      </div>
+      <div>
+        <div class="logo-name">FACEAI</div>
+        <div class="logo-tag">NEURAL EMOTION ANALYSIS</div>
+      </div>
+    </div>
+    <div class="header-stats">
+      <div class="hstat">
+        <div class="hstat-val" id="hFps">0</div>
+        <div class="hstat-label">FPS</div>
+      </div>
+      <div class="hstat">
+        <div class="hstat-val" id="hFrames">0</div>
+        <div class="hstat-label">Frames</div>
+      </div>
+      <div class="hstat">
+        <div class="hstat-val" id="hClock">--:--</div>
+        <div class="hstat-label">Time</div>
+      </div>
+      <button class="snap-btn" id="snapBtn" onclick="takeSnapshot()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M3 9a2 2 0 0 1 2-2h1l2-3h8l2 3h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        SNAPSHOT
+      </button>
+      <div class="live-badge">
+        <div class="live-dot"></div>
+        <span class="live-text">REC</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- VIDEO COL -->
+    <div class="video-col">
+      <div class="video-wrap">
+        <img src="/video_feed" alt="Feed"/>
+        <div class="hud">
+          <div class="corner c-tl"></div>
+          <div class="corner c-tr"></div>
+          <div class="corner c-bl"></div>
+          <div class="corner c-br"></div>
+          <div class="hud-tl">CAM_01 // FRONTAL</div>
+          <div class="hud-tr" id="hudStatus">SCANNING...</div>
+          <div class="hud-bl" id="hudEmo">EMOTION: —</div>
+          <div class="hud-br" id="hudGen">GENDER: —</div>
+        </div>
+      </div>
+
+      <div class="stat-strip">
+        <div class="strip-card">
+          <div class="strip-label">Emotion</div>
+          <div class="strip-val" id="sEmotion">—</div>
+          <div class="strip-sub" id="sEmoConf">conf: 0%</div>
+        </div>
+        <div class="strip-card">
+          <div class="strip-label">Gender</div>
+          <div class="strip-val" id="sGender">—</div>
+          <div class="strip-sub" id="sGenConf">conf: 0%</div>
+        </div>
+        <div class="strip-card">
+          <div class="strip-label">FPS</div>
+          <div class="strip-val" id="sFps">0</div>
+          <div class="strip-sub">live feed</div>
+        </div>
+        <div class="strip-card">
+          <div class="strip-label">Status</div>
+          <div class="strip-val" id="sStatus" style="font-size:0.7rem;color:var(--muted)">WAITING</div>
+          <div class="strip-sub" id="sFrames">0 frames</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COL -->
+    <div class="right-col">
+
+      <!-- Emotion -->
+      <div class="pcard">
+        <div class="pcard-head">
+          <span class="pcard-title">Emotion Analysis</span>
+          <span class="pcard-chip" id="eChip">LIVE</span>
+        </div>
+        <div class="pcard-body">
+          <div class="emo-hero">
+            <div class="emo-word" id="emoWord">—</div>
+            <div class="emo-conf" id="emoConf">0%</div>
+          </div>
+          <div class="emo-bars" id="emoBars"></div>
+        </div>
+      </div>
+
+      <!-- Gender -->
+      <div class="pcard">
+        <div class="pcard-head">
+          <span class="pcard-title">Gender</span>
+          <span class="pcard-chip">InsightFace</span>
+        </div>
+        <div class="pcard-body">
+          <div class="gender-row">
+            <div class="gender-avi" id="gAvi">👤</div>
+            <div class="gender-info">
+              <div class="gender-word" id="gWord">—</div>
+              <div class="gender-bar-row">
+                <span class="gender-pct" id="gPct">0%</span>
+                <div class="gbar-track"><div class="gbar-fill" id="gBar" style="width:0%"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- History -->
+      <div class="pcard">
+        <div class="pcard-head">
+          <span class="pcard-title">Emotion Timeline</span>
+          <span class="pcard-chip" id="histCount">0</span>
+        </div>
+        <div class="pcard-body">
+          <div class="history-wrap" id="histWrap">
+            <span style="font-family:'Share Tech Mono',monospace;font-size:0.58rem;color:var(--muted)">Awaiting detection...</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const EMOTIONS = ['angry','disgust','fear','happy','sad','surprise','neutral','contempt'];
+let frames = 0;
+
+// Clock
+setInterval(() => {
+  const t = new Date();
+  const s = t.toTimeString().split(' ')[0];
+  document.getElementById('hClock').textContent = s;
+}, 1000);
+
+function buildBars(emo, conf) {
+  const c = document.getElementById('emoBars');
+  c.innerHTML = '';
+  EMOTIONS.forEach(e => {
+    const v = e === emo ? Math.min(conf, 100) : Math.random() * 10;
+    c.innerHTML += `
+      <div class="ebar">
+        <span class="ebar-lbl">${e}</span>
+        <div class="ebar-track"><div class="ebar-fill fill-${e}" style="width:${v.toFixed(1)}%"></div></div>
+        <span class="ebar-val">${v.toFixed(0)}%</span>
+      </div>`;
+  });
+}
+
+function update(d) {
+  const emo = (d.emotion || '—').toLowerCase();
+  const eConf = d.emotion_confidence || 0;
+  const gen = (d.gender || '—').toLowerCase();
+  const gConf = d.gender_confidence || 0;
+  const fps = d.fps || 0;
+  const detected = d.face_detected || false;
+  const hist = d.emotion_history || [];
+
+  if (detected) frames++;
+
+  // Header
+  document.getElementById('hFps').textContent = fps.toFixed(0);
+  document.getElementById('hFrames').textContent = frames;
+
+  // HUD
+  document.getElementById('hudStatus').textContent = detected ? 'FACE DETECTED' : 'SCANNING...';
+  document.getElementById('hudEmo').textContent = `EMOTION: ${emo.toUpperCase()}`;
+  document.getElementById('hudGen').textContent = `GENDER: ${gen.toUpperCase()}`;
+
+  // Strip
+  const se = document.getElementById('sEmotion');
+  se.textContent = emo === '—' ? '—' : emo.toUpperCase();
+  se.className = `strip-val c-${emo}`;
+  document.getElementById('sEmoConf').textContent = `conf: ${eConf.toFixed(1)}%`;
+  document.getElementById('sGender').textContent = gen === 'man' ? 'MALE' : gen === 'woman' ? 'FEMALE' : '—';
+  document.getElementById('sGenConf').textContent = `conf: ${gConf.toFixed(0)}%`;
+  document.getElementById('sFps').textContent = fps.toFixed(1);
+  document.getElementById('sStatus').textContent = detected ? 'ACTIVE' : 'WAITING';
+  document.getElementById('sStatus').style.color = detected ? 'var(--cyan)' : 'var(--muted)';
+  document.getElementById('sFrames').textContent = `${frames} frames`;
+
+  // Emotion panel
+  const ew = document.getElementById('emoWord');
+  ew.textContent = emo === '—' ? '—' : emo.toUpperCase();
+  ew.className = `emo-word c-${emo}`;
+  document.getElementById('emoConf').textContent = `${eConf.toFixed(1)}%`;
+  document.getElementById('eChip').textContent = `${eConf.toFixed(0)}%`;
+  buildBars(emo, eConf);
+
+  // Gender panel
+  document.getElementById('gWord').textContent = gen === 'man' ? 'MALE' : gen === 'woman' ? 'FEMALE' : '—';
+  document.getElementById('gAvi').textContent = gen === 'man' ? '👨' : gen === 'woman' ? '👩' : '👤';
+  document.getElementById('gPct').textContent = `${gConf.toFixed(0)}%`;
+  document.getElementById('gBar').style.width = `${Math.min(gConf, 100)}%`;
+
+  // History
+  if (hist.length > 0) {
+    document.getElementById('histCount').textContent = hist.length;
+    document.getElementById('histWrap').innerHTML = hist.map((e, i) =>
+      `<span class="hchip bg-${e.toLowerCase()} ${i === hist.length-1 ? 'latest' : ''}">${e}</span>`
+    ).join('');
+  }
+}
+
+async function takeSnapshot() {
+  const btn = document.getElementById('snapBtn');
+  btn.classList.add('flash');
+  btn.textContent = '...';
+  try {
+    const res = await fetch('/snapshot');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const cd = res.headers.get('Content-Disposition') || '';
+    const match = cd.match(/filename="?([^"]+)"?/);
+    a.download = match ? match[1] : 'faceai_snapshot.jpg';
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch(e) { console.error(e); }
+  setTimeout(() => {
+    btn.classList.remove('flash');
+    btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M3 9a2 2 0 0 1 2-2h1l2-3h8l2 3h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> SNAPSHOT`;
+  }, 1000);
+}
+
+buildBars('neutral', 0);
+
+async function poll() {
+  try {
+    const r = await fetch('/data');
+    const d = await r.json();
+    update(d);
+  } catch(e) {}
+}
+
+setInterval(poll, 600);
+</script>
+</body>
+</html>
